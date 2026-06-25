@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:spendwise_trakcer/utils/currency.dart';
 import 'add_transaction_screen.dart';
 import 'budgetcategories.dart';
 
@@ -245,7 +247,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
                       color: Colors.grey,
                       letterSpacing: 0.5)),
               const SizedBox(height: 10),
-              Text('\$${balance.toStringAsFixed(2)}',
+              Text(Provider.of<CurrencyProvider>(context).format(balance),
                   style: TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.bold,
@@ -268,12 +270,12 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('INCOME: \$${monthlyIncome.toStringAsFixed(0)}',
+                  Text('INCOME: ${Provider.of<CurrencyProvider>(context).format(monthlyIncome)}',
                       style: const TextStyle(
                           fontSize: 11,
                           color: Colors.grey,
                           fontWeight: FontWeight.bold)),
-                  Text('SPENT: \$${monthlySpent.toStringAsFixed(0)}',
+                  Text('SPENT: ${Provider.of<CurrencyProvider>(context).format(monthlySpent)}',
                       style: const TextStyle(
                           fontSize: 11,
                           color: Colors.grey,
@@ -439,7 +441,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
                   color: Colors.grey.shade500,
                   fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('\$${amount.toStringAsFixed(0)}',
+          Text(Provider.of<CurrencyProvider>(context).format(amount),
               style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -464,7 +466,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
             ],
           ),
           const SizedBox(height: 2),
-          Text('prev: \$${compareAmount.toStringAsFixed(0)}',
+          Text('prev: ${Provider.of<CurrencyProvider>(context).format(compareAmount)}',
               style: TextStyle(fontSize: 10, color: Colors.grey.shade400)),
         ],
       ),
@@ -646,7 +648,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
                                       fontWeight: FontWeight.w600)),
                             ),
                             Text(
-                              '\$${(cat['amount'] as double).toStringAsFixed(0)}',
+                              Provider.of<CurrencyProvider>(context).format((cat['amount'] as double)),
                               style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -738,7 +740,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
             ],
           ),
           const SizedBox(height: 6),
-          Text('$prefix\$${amount.toStringAsFixed(2)}',
+          Text('$prefix${Provider.of<CurrencyProvider>(context).format(amount)}',
               style: TextStyle(
                   fontSize: 15, fontWeight: FontWeight.bold, color: color)),
         ],
@@ -893,8 +895,8 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
                             color: Colors.grey.shade700)),
                     Text(
                       remaining >= 0
-                          ? '\$${remaining.toStringAsFixed(0)} left'
-                          : '-\$${remaining.abs().toStringAsFixed(0)} over',
+                          ? '${Provider.of<CurrencyProvider>(context).format(remaining)} left'
+                          : '-${Provider.of<CurrencyProvider>(context).format(remaining.abs())} over',
                       style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -922,7 +924,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                    '${(totalProgress * 100).toInt()}% of \$${totalLimit.toStringAsFixed(0)} used',
+                    '${(totalProgress * 100).toInt()}% of ${Provider.of<CurrencyProvider>(context).format(totalLimit)} used',
                     style:
                         TextStyle(fontSize: 10, color: Colors.grey.shade500)),
                 const SizedBox(height: 16),
@@ -1337,7 +1339,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '${isExpense ? '-' : '+'}\$${amount.toStringAsFixed(2)}',
+                            '${isExpense ? '-' : '+'}${Provider.of<CurrencyProvider>(context).format(amount)}',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 14,
@@ -1794,7 +1796,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    '${isIncome ? '+' : '-'}\$${grandTotal.toStringAsFixed(2)}',
+                    '${isIncome ? '+' : '-'}${Provider.of<CurrencyProvider>(context).format(grandTotal)}',
                     style: TextStyle(
                         fontSize: 32,
                         fontWeight: FontWeight.bold,
@@ -1911,7 +1913,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
                                               fontWeight: FontWeight.bold,
                                               fontSize: 13)),
                                       Text(
-                                        '${isIncome ? '+' : '-'}\$${amt.toStringAsFixed(2)}',
+                                        '${isIncome ? '+' : '-'}${Provider.of<CurrencyProvider>(context).format(amt)}',
                                         style: TextStyle(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 13,
@@ -1966,7 +1968,7 @@ class _SpendWiseOverviewScreenState extends State<SpendWiseOverviewScreen>
                             style: TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 14)),
                         Text(
-                          '${isIncome ? '+' : '-'}\$${grandTotal.toStringAsFixed(2)}',
+                          '${isIncome ? '+' : '-'}${Provider.of<CurrencyProvider>(context).format(grandTotal)}',
                           style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,

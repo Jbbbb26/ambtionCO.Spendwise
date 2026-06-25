@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+import 'package:spendwise_trakcer/utils/currency.dart';
 
 class SpendWiseProfileScreen extends StatefulWidget {
   const SpendWiseProfileScreen({super.key});
@@ -74,6 +76,15 @@ class _SpendWiseProfileScreenState extends State<SpendWiseProfileScreen> {
                     .clamp(0.0, 1.0)
                 : 0.0;
             final int savingsPctInt = (savingsPct * 100).round();
+
+            // ensure provider reflects stored currency
+            final provider = Provider.of<CurrencyProvider>(context, listen: false);
+            final storedCurrency = data['currency'] as String?;
+            if (storedCurrency != null && storedCurrency != provider.code) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                provider.setCurrency(storedCurrency);
+              });
+            }
 
             return SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -170,7 +181,7 @@ class _SpendWiseProfileScreenState extends State<SpendWiseProfileScreen> {
                       final int txCount = txSnap.data?.docs.length ?? 0;
                       return _buildStatsCard(
                         label: 'TOTAL WEALTH MANAGED',
-                        value: '\$${totalIncome.toStringAsFixed(2)}',
+                        value: Provider.of<CurrencyProvider>(context).format(totalIncome),
                         sub: txCount > 0
                             ? '$txCount income transaction${txCount == 1 ? '' : 's'} recorded'
                             : 'No income recorded yet',
@@ -243,6 +254,14 @@ class _SpendWiseProfileScreenState extends State<SpendWiseProfileScreen> {
                     title: 'Notifications',
                     sub: 'Alerts, summaries and marketing',
                     onTap: () {},
+                  ),
+
+                  // Currency setting
+                  _buildSettingsItem(
+                    icon: Icons.attach_money,
+                    title: 'Currency',
+                    sub: (data['currency'] as String?) ?? 'USD',
+                    onTap: () => _openCurrencyPicker(context, user.uid, data['currency'] as String?),
                   ),
 
                   const SizedBox(height: 30),
@@ -484,6 +503,205 @@ class _SpendWiseProfileScreenState extends State<SpendWiseProfileScreen> {
     );
   }
 
+  // ── Currency Picker ───────────────────────────────────────────────────
+  void _openCurrencyPicker(BuildContext context, String uid, String? current) {
+    final provider = Provider.of<CurrencyProvider>(context, listen: false);
+    String flagFor(String code) {
+      const map = {
+        'USD': '🇺🇸',
+        'PHP': '🇵🇭',
+        'GBP': '🇬🇧',
+        'EUR': '🇪🇺',
+        'JPY': '🇯🇵',
+        'SAR': '🇸🇦',
+        'CNY': '🇨🇳',
+        'INR': '🇮🇳',
+      };
+      return map[code] ?? '';
+    }
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.75,
+          child: SingleChildScrollView(
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 36),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Select Currency', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                  const SizedBox(height: 12),
+                  ...CurrencyProvider.supportedCurrencies.map((code) {
+                    final symbol = CurrencyProvider.symbolFor(code);
+                    final display = '$symbol $code';
+                    return ListTile(
+                      leading: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: Colors.grey.shade100,
+                        child: Text(flagFor(code), style: const TextStyle(fontSize: 18)),
+                      ),
+                      title: Text(display),
+                      trailing: (current == code) ? const Icon(Icons.check, color: Colors.green) : null,
+                      onTap: () async {
+                        try {
+                          final userDoc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+                          final storedCurrency = (userDoc.data()?['currency'] as String?) ?? current ?? 'USD';
+                          if (storedCurrency == code) {
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            return;
+                          }
+
+                          try {
+                            await _convertCurrencyForUser(uid, storedCurrency, code);
+                            provider.setCurrency(code);
+                          } catch (e) {
+                            // If conversion fails, still save the chosen currency.
+                            try {
+                              await FirebaseFirestore.instance
+                                  .collection('users')
+                                  .doc(uid)
+                                  .update({'currency': code});
+                            } catch (_) {
+                              await FirebaseFirestore.instance
+                                  .collection('users')
+                                  .doc(uid)
+                                  .set({'currency': code}, SetOptions(merge: true));
+                            }
+                            provider.setCurrency(code);
+                            debugPrint('Currency conversion fallback: $e');
+                          }
+
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Currency set to $display'), backgroundColor: Colors.green));
+                        } catch (e) {
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to set currency: $e'), backgroundColor: Colors.red.shade400));
+                        }
+                      },
+                    );
+                  }).toList(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _convertCurrencyForUser(
+    String uid,
+    String fromCurrency,
+    String toCurrency,
+  ) async {
+    final firestore = FirebaseFirestore.instance;
+    final userDocRef = firestore.collection('users').doc(uid);
+    final userSnap = await userDocRef.get();
+    final userData = userSnap.data() as Map<String, dynamic>? ?? {};
+    final String sourceCurrency = fromCurrency.isNotEmpty ? fromCurrency : 'USD';
+    final String targetCurrency = toCurrency.isNotEmpty ? toCurrency : 'USD';
+
+    if (sourceCurrency == targetCurrency) {
+      return;
+    }
+
+    var batch = firestore.batch();
+    var operations = 0;
+
+    Future<void> commitBatch() async {
+      if (operations > 0) {
+        await batch.commit();
+        batch = firestore.batch();
+        operations = 0;
+      }
+    }
+
+    void queueWrite(void Function(WriteBatch) updateFn) {
+      updateFn(batch);
+      operations += 1;
+    }
+
+    final Map<String, dynamic> userUpdates = {};
+    if (userData.containsKey('balance')) {
+      userUpdates['balance'] = CurrencyProvider.convert(
+        (userData['balance'] as num?)?.toDouble() ?? 0.0,
+        sourceCurrency,
+        targetCurrency,
+      );
+    }
+    if (userData.containsKey('monthly_income')) {
+      userUpdates['monthly_income'] = CurrencyProvider.convert(
+        (userData['monthly_income'] as num?)?.toDouble() ?? 0.0,
+        sourceCurrency,
+        targetCurrency,
+      );
+    }
+    if (userData.containsKey('monthly_spent')) {
+      userUpdates['monthly_spent'] = CurrencyProvider.convert(
+        (userData['monthly_spent'] as num?)?.toDouble() ?? 0.0,
+        sourceCurrency,
+        targetCurrency,
+      );
+    }
+
+    if (userUpdates.isNotEmpty) {
+      userUpdates['currency'] = targetCurrency;
+      await userDocRef.set(userUpdates, SetOptions(merge: true));
+    } else {
+      await userDocRef.set({'currency': targetCurrency}, SetOptions(merge: true));
+    }
+
+    Future<void> convertCollection(
+      CollectionReference collection,
+      List<String> fields,
+    ) async {
+      final snapshot = await collection.get();
+      for (final doc in snapshot.docs) {
+        final docData = doc.data() as Map<String, dynamic>;
+        final Map<String, dynamic> updates = {};
+        for (final fieldName in fields) {
+          if (docData.containsKey(fieldName)) {
+            final value = (docData[fieldName] as num?)?.toDouble();
+            if (value != null) {
+              updates[fieldName] = CurrencyProvider.convert(
+                value,
+                sourceCurrency,
+                targetCurrency,
+              );
+            }
+          }
+        }
+        if (updates.isNotEmpty) {
+          queueWrite((batch) => batch.update(doc.reference, updates));
+        }
+        if (operations >= 450) {
+          await commitBatch();
+        }
+      }
+    }
+
+    try {
+      await convertCollection(userDocRef.collection('transactions'), ['amount']);
+      await convertCollection(userDocRef.collection('budgets'), ['limit', 'spent']);
+      await convertCollection(userDocRef.collection('monthly_bills'), ['amount']);
+      await convertCollection(userDocRef.collection('linked_accounts'), ['balance']);
+      await commitBatch();
+    } catch (_) {
+      // Ignore collection conversion failures so the main user totals still update.
+    }
+  }
+
   // ── Reusable text field ───────────────────────────────────────────────────
   Widget _buildField({
     required String label,
@@ -611,8 +829,8 @@ class _SpendWiseProfileScreenState extends State<SpendWiseProfileScreen> {
                 children: [
                   Text(
                     isPositive
-                        ? '+\$${saved.toStringAsFixed(2)} saved'
-                        : '-\$${saved.abs().toStringAsFixed(2)} over',
+                        ? '+${Provider.of<CurrencyProvider>(context).format(saved)} saved'
+                        : '-${Provider.of<CurrencyProvider>(context).format(saved.abs())} over',
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -620,7 +838,7 @@ class _SpendWiseProfileScreenState extends State<SpendWiseProfileScreen> {
                             ? Colors.greenAccent.shade200
                             : Colors.red.shade300),
                   ),
-                  Text('of \$${monthlyIncome.toStringAsFixed(0)} income',
+                  Text('of ${Provider.of<CurrencyProvider>(context).format(monthlyIncome)} income',
                       style: const TextStyle(
                           fontSize: 11, color: Colors.white54)),
                 ],
@@ -1021,7 +1239,7 @@ class _LinkedAccountsScreenState extends State<_LinkedAccountsScreen> {
                     controller: balanceCtrl,
                     hint: 'e.g. 5000.00',
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    prefixText: '\$ ',
+                    prefixText: '${Provider.of<CurrencyProvider>(context).symbol} ',
                     accentColor: color,
                   ),
                   const SizedBox(height: 24),
@@ -1308,7 +1526,7 @@ class _LinkedAccountsScreenState extends State<_LinkedAccountsScreen> {
                                     letterSpacing: 0.5)),
                             const SizedBox(height: 8),
                             Text(
-                              '\$${grandTotal.toStringAsFixed(2)}',
+                              Provider.of<CurrencyProvider>(context).format(grandTotal),
                               style: const TextStyle(
                                   fontSize: 32,
                                   fontWeight: FontWeight.bold,
@@ -1429,7 +1647,7 @@ class _LinkedAccountsScreenState extends State<_LinkedAccountsScreen> {
                                             crossAxisAlignment: CrossAxisAlignment.end,
                                             children: [
                                               Text(
-                                                '\$${bal.toStringAsFixed(2)}',
+                                                Provider.of<CurrencyProvider>(context).format(bal),
                                                 style: TextStyle(
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 15,

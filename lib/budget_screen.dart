@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+import 'package:spendwise_trakcer/utils/currency.dart';
 import 'budgetcategories.dart';
 
 class SpendWiseBudgetScreen extends StatefulWidget {
@@ -185,7 +187,7 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                   decoration: InputDecoration(
                     hintText: 'e.g. 500',
                     hintStyle: TextStyle(color: Colors.grey.shade400),
-                    prefixText: '\$ ',
+                    prefixText: Provider.of<CurrencyProvider>(sheetCtx).symbol + ' ',
                     filled: true,
                     fillColor: backgroundGray,
                     border: OutlineInputBorder(
@@ -517,7 +519,7 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                   decoration: InputDecoration(
                     hintText: 'e.g. 500',
                     hintStyle: TextStyle(color: Colors.grey.shade400),
-                    prefixText: '\$ ',
+                    prefixText: '${Provider.of<CurrencyProvider>(sheetCtx).symbol} ',
                     filled: true,
                     fillColor: backgroundGray,
                     border: OutlineInputBorder(
@@ -734,7 +736,7 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
           keyboardType:
               const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            prefixText: '\$ ',
+            prefixText: '${Provider.of<CurrencyProvider>(context).symbol} ',
             filled: true,
             fillColor: backgroundGray,
             border: OutlineInputBorder(
@@ -944,7 +946,7 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                                             fontSize: 11,
                                             color: Colors.white60)),
                                     Text(
-                                      '\$${totalSpent.toStringAsFixed(2)}',
+                                      Provider.of<CurrencyProvider>(context).format(totalSpent),
                                       style: const TextStyle(
                                         fontSize: 28,
                                         fontWeight: FontWeight.bold,
@@ -962,7 +964,7 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                                             fontSize: 11,
                                             color: Colors.white60)),
                                     Text(
-                                      '\$${totalLimit.toStringAsFixed(2)}',
+                                      Provider.of<CurrencyProvider>(context).format(totalLimit),
                                       style: const TextStyle(
                                         fontSize: 20,
                                         fontWeight: FontWeight.bold,
@@ -1004,8 +1006,8 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                                 ),
                                 Text(
                                   remaining >= 0
-                                      ? '\$${remaining.toStringAsFixed(2)} remaining'
-                                      : '-\$${remaining.abs().toStringAsFixed(2)} over budget',
+                                      ? '${Provider.of<CurrencyProvider>(context).format(remaining)} remaining'
+                                      : '-${Provider.of<CurrencyProvider>(context).format(remaining.abs())} over budget',
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: remaining >= 0
@@ -1152,14 +1154,14 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    '\$${spent.toStringAsFixed(2)} spent',
+                                    Provider.of<CurrencyProvider>(context).format(spent) + ' spent',
                                     style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                         color: barColor),
                                   ),
                                   Text(
-                                    'of \$${limit.toStringAsFixed(2)}',
+                                    'of ${Provider.of<CurrencyProvider>(context).format(limit)}',
                                     style: TextStyle(
                                         fontSize: 12,
                                         color: Colors.grey.shade500),
@@ -1190,8 +1192,8 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                                   ),
                                   Text(
                                     isOver
-                                        ? '\$${(spent - limit).toStringAsFixed(2)} over budget!'
-                                        : '\$${leftAmount.toStringAsFixed(2)} left',
+                                        ? '${Provider.of<CurrencyProvider>(context).format(spent - limit)} over budget!'
+                                        : '${Provider.of<CurrencyProvider>(context).format(leftAmount)} left',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
@@ -1220,7 +1222,7 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                                           color: Colors.red.shade400),
                                       const SizedBox(width: 6),
                                       Text(
-                                        'Over budget by \$${(spent - limit).toStringAsFixed(2)}',
+                                        'Over budget by ${Provider.of<CurrencyProvider>(context).format(spent - limit)}',
                                         style: TextStyle(
                                             fontSize: 11,
                                             color: Colors.red.shade400,
@@ -1245,7 +1247,7 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                                           color: Colors.orange.shade400),
                                       const SizedBox(width: 6),
                                       Text(
-                                        'Approaching limit — only \$${leftAmount.toStringAsFixed(2)} left',
+                                        'Approaching limit — only ${Provider.of<CurrencyProvider>(context).format(leftAmount)} left',
                                         style: TextStyle(
                                             fontSize: 11,
                                             color: Colors.orange.shade400,

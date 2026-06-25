@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:io' show File;
 import 'dart:typed_data';
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
+import 'stub_html.dart' if (dart.library.html) 'dart:html' as html;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:excel/excel.dart' hide Border;
@@ -10,6 +9,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:spendwise_trakcer/utils/currency.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'budgetcategories.dart';
@@ -44,14 +45,16 @@ class _SpendWiseTransactionsScreenState
   String get _uid => FirebaseAuth.instance.currentUser!.uid;
 
   List<dynamic> _buildRow(Map<String, dynamic> tx) {
+    final provider = Provider.of<CurrencyProvider>(context, listen: false);
     final Timestamp? ts = tx['timestamp'] as Timestamp?;
     final DateTime? date = ts?.toDate();
+    final amount = (tx['amount'] as num?)?.toDouble() ?? 0.0;
     return [
       date != null ? DateFormat('yyyy-MM-dd').format(date) : '',
       date != null ? DateFormat('h:mm a').format(date) : '',
       tx['type'] ?? '',
       tx['category'] ?? '',
-      (tx['amount'] as num?)?.toDouble() ?? 0.0,
+      provider.format(amount),
       tx['note'] ?? '',
       tx['tags'] ?? '',
     ];
@@ -138,6 +141,7 @@ class _SpendWiseTransactionsScreenState
       return;
     }
 
+    final provider = Provider.of<CurrencyProvider>(context, listen: false);
     final excel = Excel.createExcel();
     final Sheet sheet = excel['Transactions'];
 
@@ -213,16 +217,16 @@ class _SpendWiseTransactionsScreenState
     writeCell(summary, 0, 3, 'Total Transactions', style: labelStyle);
     writeCell(summary, 1, 3, docs.length);
     writeCell(summary, 0, 4, 'Total Income', style: labelStyle);
+    writeCell(summary, 1, 4, provider.format(totalIncome));
     summary.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: 4))
-      ..value = totalIncome
       ..cellStyle = CellStyle(fontColorHex: 'FF0F3826', bold: true);
     writeCell(summary, 0, 5, 'Total Expenses', style: labelStyle);
+    writeCell(summary, 1, 5, provider.format(totalExpense));
     summary.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: 5))
-      ..value = totalExpense
       ..cellStyle = CellStyle(fontColorHex: 'FFDC2626', bold: true);
     writeCell(summary, 0, 6, 'Net Balance', style: labelStyle);
+    writeCell(summary, 1, 6, provider.format(totalIncome - totalExpense));
     summary.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: 6))
-      ..value = totalIncome - totalExpense
       ..cellStyle = CellStyle(bold: true);
 
     final fileBytes = excel.encode();
@@ -1011,7 +1015,7 @@ class _SpendWiseTransactionsScreenState
             Text(subtitle, style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
                 maxLines: 1, overflow: TextOverflow.ellipsis),
           ])),
-          Text('${isExpense ? '-' : '+'}\$${amount.toStringAsFixed(2)}',
+          Text('${isExpense ? '-' : '+'}${Provider.of<CurrencyProvider>(context).format(amount)}',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15,
                   color: isExpense ? Colors.red.shade400 : primaryGreen)),
           const SizedBox(width: 8),

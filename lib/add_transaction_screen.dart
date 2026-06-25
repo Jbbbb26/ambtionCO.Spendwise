@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:spendwise_trakcer/utils/currency.dart';
 import 'budgetcategories.dart';
 
 class SpendWiseAddTransactionScreen extends StatefulWidget {
@@ -54,10 +56,18 @@ class _SpendWiseAddTransactionScreenState
   late AnimationController _tabAnimController;
 
   final List<String> keys = [
-    '1', '2', '3',
-    '4', '5', '6',
-    '7', '8', '9',
-    '.', '0', '⌫',
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '8',
+    '9',
+    '.',
+    '0',
+    '⌫',
   ];
 
   // ── Date helpers ─────────────────────────────────────────────────────────────
@@ -141,8 +151,7 @@ class _SpendWiseAddTransactionScreenState
         backgroundColor: Colors.red.shade500,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         duration: const Duration(seconds: 3),
       ),
     );
@@ -153,15 +162,16 @@ class _SpendWiseAddTransactionScreenState
     final bool isExpense = _activeTab == 'Expenses';
     final Color accentColor = isExpense ? Colors.red.shade400 : primaryGreen;
     final String emoji = isExpense ? '💸' : '💰';
-    final String amountText = '\$${_parsedAmount.toStringAsFixed(2)}';
+    final String amountText =
+        Provider.of<CurrencyProvider>(context, listen: false)
+            .format(_parsedAmount);
     final String catText = _selectedCategory;
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => Dialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
           child: Column(
@@ -258,8 +268,7 @@ class _SpendWiseAddTransactionScreenState
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             SpendWiseCategoriesScreen(activeTab: _activeTab),
-        transitionsBuilder:
-            (context, animation, secondaryAnimation, child) {
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return SlideTransition(
             position: Tween<Offset>(
               begin: const Offset(1.0, 0.0),
@@ -292,101 +301,109 @@ class _SpendWiseAddTransactionScreenState
 
   // ── Save transaction ──────────────────────────────────────────────────────────
   Future<void> _saveTransaction() async {
-  if (!_amountIsValid) {
-    _showError('Please enter an amount greater than \$0.00');
-    return;
-  }
-  if (!_categoryPicked) {
-    _showError('Please select a category before saving');
-    return;
-  }
+    if (!_amountIsValid) {
+      _showError(
+          'Please enter an amount greater than ${Provider.of<CurrencyProvider>(context, listen: false).format(0.0)}');
+      return;
+    }
+    if (!_categoryPicked) {
+      _showError('Please select a category before saving');
+      return;
+    }
 
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) {
-    _showError('You must be logged in to save a transaction');
-    return;
-  }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      _showError('You must be logged in to save a transaction');
+      return;
+    }
 
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => const Center(child: CircularProgressIndicator()),
-  );
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
 
-  final bool isExpense = _activeTab == 'Expenses';
-  final userDocRef =
-      FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final bool isExpense = _activeTab == 'Expenses';
+    final userDocRef =
+        FirebaseFirestore.instance.collection('users').doc(user.uid);
 
-  final now = DateTime.now();
-  final DateTime transactionDateTime = DateTime(
-    _selectedDate.year,
-    _selectedDate.month,
-    _selectedDate.day,
-    now.hour,
-    now.minute,
-    now.second,
-  );
+    final now = DateTime.now();
+    final DateTime transactionDateTime = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      now.hour,
+      now.minute,
+      now.second,
+    );
 
-  try {
-    final userSnap = await userDocRef.get();
-    final data = userSnap.data() as Map<String, dynamic>? ?? {};
-    final double curBalance = (data['balance'] as num?)?.toDouble() ?? 0.0;
-    final double curIncome = (data['monthly_income'] as num?)?.toDouble() ?? 0.0;
-    final double curSpent = (data['monthly_spent'] as num?)?.toDouble() ?? 0.0;
+    try {
+      final userSnap = await userDocRef.get();
+      final data = userSnap.data() as Map<String, dynamic>? ?? {};
+      final double curBalance = (data['balance'] as num?)?.toDouble() ?? 0.0;
+      final double curIncome =
+          (data['monthly_income'] as num?)?.toDouble() ?? 0.0;
+      final double curSpent =
+          (data['monthly_spent'] as num?)?.toDouble() ?? 0.0;
 
-    await userDocRef.collection('transactions').add({
-      'type': isExpense ? 'expense' : 'income',
-      'amount': _parsedAmount,
-      'category': _selectedCategory,
-      'category_icon_code': _selectedIconCode,
-      'timestamp': Timestamp.fromDate(transactionDateTime),
-    });
-
-    await userDocRef.set({
-      'balance': isExpense
-          ? curBalance - _parsedAmount
-          : curBalance + _parsedAmount,
-      'monthly_income': isExpense ? curIncome : curIncome + _parsedAmount,
-      'monthly_spent': isExpense ? curSpent + _parsedAmount : curSpent,
-    }, SetOptions(merge: true));
-
-    // ── Auto-sync budget spent amount ─────────────────────────────────────
-    if (isExpense) {
-      final budgetSnap = await userDocRef
-          .collection('budgets')
-          .where('category', isEqualTo: _selectedCategory)
-          .get();
-
-      if (budgetSnap.docs.isNotEmpty) {
-        final budgetDoc = budgetSnap.docs.first;
-        final double currentSpent =
-            (budgetDoc.data()['spent'] as num?)?.toDouble() ?? 0.0;
-        await userDocRef
-            .collection('budgets')
-            .doc(budgetDoc.id)
-            .update({'spent': currentSpent + _parsedAmount});
+      if (isExpense && curSpent + _parsedAmount > curIncome) {
+        if (mounted) Navigator.pop(context);
+        _showError(
+            'Expense not allowed: monthly expenses cannot exceed income.');
+        return;
       }
-    }
-    // ─────────────────────────────────────────────────────────────────────
 
-    if (mounted) {
-      Navigator.pop(context);
-      _showSuccess();
+      await userDocRef.collection('transactions').add({
+        'type': isExpense ? 'expense' : 'income',
+        'amount': _parsedAmount,
+        'category': _selectedCategory,
+        'category_icon_code': _selectedIconCode,
+        'timestamp': Timestamp.fromDate(transactionDateTime),
+      });
+
+      await userDocRef.set({
+        'balance':
+            isExpense ? curBalance - _parsedAmount : curBalance + _parsedAmount,
+        'monthly_income': isExpense ? curIncome : curIncome + _parsedAmount,
+        'monthly_spent': isExpense ? curSpent + _parsedAmount : curSpent,
+      }, SetOptions(merge: true));
+
+      // ── Auto-sync budget spent amount ─────────────────────────────────────
+      if (isExpense) {
+        final budgetSnap = await userDocRef
+            .collection('budgets')
+            .where('category', isEqualTo: _selectedCategory)
+            .get();
+
+        if (budgetSnap.docs.isNotEmpty) {
+          final budgetDoc = budgetSnap.docs.first;
+          final double currentSpent =
+              (budgetDoc.data()['spent'] as num?)?.toDouble() ?? 0.0;
+          await userDocRef
+              .collection('budgets')
+              .doc(budgetDoc.id)
+              .update({'spent': currentSpent + _parsedAmount});
+        }
+      }
+      // ─────────────────────────────────────────────────────────────────────
+
+      if (mounted) {
+        Navigator.pop(context);
+        _showSuccess();
+      }
+    } catch (e) {
+      if (mounted) Navigator.pop(context);
+      debugPrint('Save error: $e');
+      if (mounted) _showError('Something went wrong. Please try again.');
     }
-  } catch (e) {
-    if (mounted) Navigator.pop(context);
-    debugPrint('Save error: $e');
-    if (mounted) _showError('Something went wrong. Please try again.');
   }
-}
 
   // ── Keypad handler ────────────────────────────────────────────────────────────
   void _onKeyPress(String key) {
     setState(() {
       if (key == '⌫') {
-        _amount = _amount.length > 1
-            ? _amount.substring(0, _amount.length - 1)
-            : '0';
+        _amount =
+            _amount.length > 1 ? _amount.substring(0, _amount.length - 1) : '0';
         return;
       }
       if (key == '.') {
@@ -405,8 +422,7 @@ class _SpendWiseAddTransactionScreenState
     });
   }
 
-  String _formatDisplay(String s) =>
-      (s == '0' || s.isEmpty) ? '0' : s;
+  String _formatDisplay(String s) => (s == '0' || s.isEmpty) ? '0' : s;
 
   void _switchTab(String tab) {
     if (_activeTab == tab) return;
@@ -417,8 +433,7 @@ class _SpendWiseAddTransactionScreenState
   @override
   Widget build(BuildContext context) {
     final bool isExpense = _activeTab == 'Expenses';
-    final Color accentColor =
-        isExpense ? Colors.red.shade400 : primaryGreen;
+    final Color accentColor = isExpense ? Colors.red.shade400 : primaryGreen;
 
     return Scaffold(
       backgroundColor: backgroundGray,
@@ -441,8 +456,7 @@ class _SpendWiseAddTransactionScreenState
                       children: [
                         // ── Header ─────────────────────────────────────
                         Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             GestureDetector(
                               onTap: () => Navigator.pop(context),
@@ -452,8 +466,7 @@ class _SpendWiseAddTransactionScreenState
                                     radius: 16,
                                     backgroundImage: const AssetImage(
                                         'assets/images/profile.png'),
-                                    backgroundColor:
-                                        Colors.blueGrey.shade200,
+                                    backgroundColor: Colors.blueGrey.shade200,
                                   ),
                                   const SizedBox(width: 8),
                                   Text('SPENDWISE',
@@ -508,29 +521,32 @@ class _SpendWiseAddTransactionScreenState
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               AnimatedDefaultTextStyle(
-                                duration:
-                                    const Duration(milliseconds: 300),
+                                duration: const Duration(milliseconds: 300),
                                 style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.bold,
                                   color: accentColor.withOpacity(0.5),
                                 ),
-                                child: const Text('\$'),
+                                child: Text(
+                                  Provider.of<CurrencyProvider>(context).symbol,
+                                  style: const TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF1F2937)),
+                                ),
                               ),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: AnimatedDefaultTextStyle(
-                                    duration: const Duration(
-                                        milliseconds: 300),
+                                    duration: const Duration(milliseconds: 300),
                                     style: TextStyle(
                                       fontSize: 64,
                                       fontWeight: FontWeight.bold,
                                       color: accentColor,
                                     ),
-                                    child:
-                                        Text(_formatDisplay(_amount)),
+                                    child: Text(_formatDisplay(_amount)),
                                   ),
                                 ),
                               ),
@@ -545,12 +561,10 @@ class _SpendWiseAddTransactionScreenState
                           child: !_amountIsValid
                               ? Row(
                                   key: const ValueKey('hint-amount'),
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.center,
+                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(Icons.info_outline,
-                                        size: 12,
-                                        color: Colors.grey.shade400),
+                                        size: 12, color: Colors.grey.shade400),
                                     const SizedBox(width: 4),
                                     Text(
                                       'Enter an amount to get started',
@@ -574,8 +588,7 @@ class _SpendWiseAddTransactionScreenState
                                           'Now pick a category below',
                                           style: TextStyle(
                                               fontSize: 11,
-                                              color:
-                                                  Colors.orange.shade400),
+                                              color: Colors.orange.shade400),
                                         ),
                                       ],
                                     )
@@ -608,13 +621,12 @@ class _SpendWiseAddTransactionScreenState
                                 child: Row(
                                   children: [
                                     AnimatedContainer(
-                                      duration: const Duration(
-                                          milliseconds: 300),
+                                      duration:
+                                          const Duration(milliseconds: 300),
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
                                         color: accentColor.withOpacity(0.15),
-                                        borderRadius:
-                                            BorderRadius.circular(8),
+                                        borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Icon(_selectedIcon,
                                           color: accentColor, size: 18),
@@ -654,15 +666,13 @@ class _SpendWiseAddTransactionScreenState
                                       ),
                                     ),
                                     AnimatedContainer(
-                                      duration: const Duration(
-                                          milliseconds: 300),
+                                      duration:
+                                          const Duration(milliseconds: 300),
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color:
-                                            accentColor.withOpacity(0.1),
-                                        borderRadius:
-                                            BorderRadius.circular(10),
+                                        color: accentColor.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
                                         _activeTab.toUpperCase(),
@@ -674,8 +684,7 @@ class _SpendWiseAddTransactionScreenState
                                     ),
                                     const SizedBox(width: 4),
                                     Icon(Icons.chevron_right,
-                                        color: Colors.grey.shade400,
-                                        size: 16),
+                                        color: Colors.grey.shade400, size: 16),
                                   ],
                                 ),
                               ),
@@ -738,8 +747,7 @@ class _SpendWiseAddTransactionScreenState
                                           fontSize: 11,
                                           color: _isToday
                                               ? Colors.grey.shade400
-                                              : primaryGreen
-                                                  .withOpacity(0.8),
+                                              : primaryGreen.withOpacity(0.8),
                                         ),
                                       ),
                                     ],
@@ -752,8 +760,7 @@ class _SpendWiseAddTransactionScreenState
                                     color: _isToday
                                         ? Colors.grey.shade200
                                         : primaryGreen.withOpacity(0.15),
-                                    borderRadius:
-                                        BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
                                     'Change',
@@ -848,13 +855,11 @@ class _SpendWiseAddTransactionScreenState
                         ),
                         label: const Text('Add Transaction'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _canSave
-                              ? accentColor
-                              : Colors.grey.shade400,
+                          backgroundColor:
+                              _canSave ? accentColor : Colors.grey.shade400,
                           foregroundColor: Colors.white,
                           elevation: 0,
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10)),
                           textStyle: const TextStyle(
@@ -875,8 +880,7 @@ class _SpendWiseAddTransactionScreenState
   Widget _buildTypeTab(String title) {
     final bool isActive = _activeTab == title;
     final bool isExpenseTab = title == 'Expenses';
-    final Color activeColor =
-        isExpenseTab ? Colors.red.shade400 : primaryGreen;
+    final Color activeColor = isExpenseTab ? Colors.red.shade400 : primaryGreen;
 
     return Expanded(
       child: GestureDetector(

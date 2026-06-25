@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:spendwise_trakcer/utils/currency.dart';
 
 class SpendWiseTasksScreen extends StatefulWidget {
   const SpendWiseTasksScreen({super.key});
@@ -364,7 +366,7 @@ class _SpendWiseTasksScreenState extends State<SpendWiseTasksScreen> {
                   decoration: InputDecoration(
                     hintText: 'e.g. 150.00',
                     hintStyle: TextStyle(color: Colors.grey.shade400),
-                    prefixText: '\$ ',
+                    prefixText: '${Provider.of<CurrencyProvider>(context).symbol} ',
                     filled: true,
                     fillColor: backgroundGray,
                     border: OutlineInputBorder(
@@ -783,7 +785,7 @@ class _SpendWiseTasksScreenState extends State<SpendWiseTasksScreen> {
                                         : Colors.grey.shade600),
                               ),
                               Text(
-                                '\$${paidAmount.toStringAsFixed(2)} / \$${totalDue.toStringAsFixed(2)}',
+                                '${Provider.of<CurrencyProvider>(context).format(paidAmount)} / ${Provider.of<CurrencyProvider>(context).format(totalDue)}',
                                 style: TextStyle(
                                     fontSize: 11,
                                     color: Colors.grey.shade400),
@@ -840,8 +842,8 @@ class _SpendWiseTasksScreenState extends State<SpendWiseTasksScreen> {
                               Expanded(
                                 child: Text(
                                   canAfford
-                                      ? 'You can afford remaining bills — Balance: \$${balance.toStringAsFixed(2)}'
-                                      : 'Insufficient balance for remaining \$${unpaidTotal.toStringAsFixed(2)} in bills — Balance: \$${balance.toStringAsFixed(2)}',
+                                      ? 'You can afford remaining bills — Balance: ${Provider.of<CurrencyProvider>(context).format(balance)}'
+                                      : 'Insufficient balance for remaining ${Provider.of<CurrencyProvider>(context).format(unpaidTotal)} in bills — Balance: ${Provider.of<CurrencyProvider>(context).format(balance)}',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
@@ -944,7 +946,7 @@ class _SpendWiseTasksScreenState extends State<SpendWiseTasksScreen> {
                                     CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                    '\$${amount.toStringAsFixed(2)}',
+                                    Provider.of<CurrencyProvider>(context).format(amount),
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.bold,

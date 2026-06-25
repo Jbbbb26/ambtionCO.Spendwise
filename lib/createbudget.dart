@@ -1,5 +1,7 @@
 // lib/budget.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:spendwise_trakcer/utils/currency.dart';
 
 class SpendWiseBudgetScreen extends StatefulWidget {
   const SpendWiseBudgetScreen({super.key});
@@ -166,7 +168,7 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: primaryDarkGreen),
                           decoration: InputDecoration(
-                            prefixText: '\$ ',
+                            prefixText: '${Provider.of<CurrencyProvider>(context).symbol} ',
                             prefixStyle: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: primaryDarkGreen),
                             hintText: '0.00',
                             hintStyle: TextStyle(color: Colors.grey.shade400),
@@ -201,8 +203,7 @@ class _SpendWiseBudgetScreenState extends State<SpendWiseBudgetScreen> {
                                       const TextSpan(text: 'Based on your previous '),
                                       TextSpan(text: _selectedCategory, style: const TextStyle(fontWeight: FontWeight.bold)),
                                       const TextSpan(text: ' trends, we recommend a limit of '),
-                                      // Hardcoding a generic limit for the UI, but this can be dynamic later
-                                      const TextSpan(text: '\$450.00 ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                      TextSpan(text: Provider.of<CurrencyProvider>(context).format(450.0), style: const TextStyle(fontWeight: FontWeight.bold)),
                                       const TextSpan(text: 'to maintain your savings goal.'),
                                     ],
                                   ),

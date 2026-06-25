@@ -97,7 +97,12 @@ class _SpendWiseSignUpScreenState extends State<SpendWiseSignUpScreen> {
       }
     } catch (e) {
       debugPrint("Detailed Error: $e");
-      if (mounted) _showError("An unexpected error occurred during setup.");
+      String message = "An unexpected error occurred during setup.";
+      final String errorText = e.toString();
+      if (errorText.contains('CONFIGURATION_NOT_FOUND')) {
+        message = "Firebase auth configuration is missing. Update your Android app SHA keys and regenerate google-services.json.";
+      }
+      if (mounted) _showError(message);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

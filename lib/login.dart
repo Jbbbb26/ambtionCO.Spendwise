@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:firebase_auth/firebase_auth.dart'; 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'signup.dart';
 import 'forgotpassword.dart';
 
@@ -54,17 +56,38 @@ class _SpendWiseLoginScreenState extends State<SpendWiseLoginScreen> {
     googleProvider.addScope('email');
     googleProvider.addScope('profile');
 
-    final UserCredential userCredential = 
-        await FirebaseAuth.instance.signInWithPopup(googleProvider);
+    UserCredential userCredential;
+    if (kIsWeb) {
+      userCredential = await FirebaseAuth.instance.signInWithPopup(googleProvider);
+    } else {
+      final GoogleSignInAccount? googleUser = await GoogleSignIn(
+        scopes: ['email'],
+      ).signIn();
+      if (googleUser == null) {
+        return;
+      }
+
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
+    }
 
     if (userCredential.user != null && mounted) {
-      Navigator.pushReplacementNamed(context, '/dashboard');
+      Navigator.pushReplacementNamed(context, '/overview');
     }
 
   } catch (e) {
     debugPrint("Google Sign-In Error: $e"); // Check Debug Console for real error
+    String userMessage = "Google Sign-In failed. Please check your Firebase Android configuration.";
+    final String errorText = e.toString();
+    if (errorText.contains('CONFIGURATION_NOT_FOUND')) {
+      userMessage = "Firebase config not found. Register your Android SHA keys and regenerate google-services.json.";
+    }
     if (mounted) {
-      _showError("Google Sign-In failed: ${e.toString()}");
+      _showError(userMessage);
     }
   } finally {
     if (mounted) setState(() => _isLoading = false);
